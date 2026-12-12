@@ -1,0 +1,12 @@
+name: tests
+on: pull_request            # cuándo corre
+jobs:
+  test:
+    runs-on: ubuntu-latest  # una máquina Linux nueva y vacía
+    steps:
+      - uses: actions/checkout@v4       # baja tu código
+      - uses: actions/setup-python@v5   # instala Python
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest           # si falla, el PR queda en rojo

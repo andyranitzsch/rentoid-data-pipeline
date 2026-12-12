@@ -1,0 +1,89 @@
+"""Baja los avisos de Rentoid de [start, end) y guarda un Parquet por día.
+
+Uso: python pipeline/extraccion.py 2026-11-25 2026-11-26 --reconstruido
+"""
+import argparse
+import os
+import time
+from pathlib import Path
+
+import pandas as pd
+import requests
+from dotenv import load_dotenv
+
+LIMITE = 5000  # filas por página (máximo de la API)
+
+TIPOS = {
+    "run_day": "string", "listing_id": "string", "source": "string", "barrio": "string",
+    "rooms": "Int64", "dorms": "Int64", "area_total": "float64", "area_covered": "float64",
+    "rent": "float64", "rent_currency": "string", "expenses": "float64",
+    "expenses_currency": "string", "total_usd": "float64", "lat": "float64", "lon": "float64",
+    "first_seen": "string",
+}
+
+
+def pedir(sesion, url, params, intentos=5):
+    for intento in range(intentos):
+        r = sesion.get(url, params=params, timeout=60)
+        if r.status_code == 429:
+            time.sleep(int(r.headers.get("Retry-After", 60)))
+        elif r.status_code >= 500:
+            time.sleep(2 ** intento)
+        else:
+            r.raise_for_status()  # 400 y 401 no se reintentan
+            return r.json()
+    raise RuntimeError(f"La API no respondió: HTTP {r.status_code}")
+
+
+def extraer(sesion, url, start, end):
+    """Recorre todas las páginas. Devuelve (filas, días)."""
+    params = {"start": start, "end": end, "limit": LIMITE}
+    filas = []
+    while True:
+        pagina = pedir(sesion, url, params)
+        filas += pagina["data"]
+        if not pagina["next_cursor"]:
+            break
+        params["cursor"] = pagina["next_cursor"]
+    if len(filas) != pagina["total"]:
+        raise RuntimeError(f"Llegaron {len(filas)} filas de {pagina['total']}")
+    return filas, pagina["days"]
+
+
+def transformar(filas, dias, reconstruido):
+    df = pd.DataFrame(filas, columns=list(TIPOS)).astype(TIPOS)
+    df["status"] = df["run_day"].map({d["run_day"]: d["status"] for d in dias}).astype("string")
+    df["is_reconstructed"] = reconstruido
+    return df
+
+
+def guardar(df, dias, carpeta):
+    """Un archivo por día; volver a correr lo sobrescribe."""
+    carpeta = Path(carpeta)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    for dia in dias:
+        parte = df[df["run_day"] == dia["run_day"]]
+        parte.to_parquet(carpeta / f"{dia['run_day']}.parquet", index=False)
+        print(dia["run_day"], dia["status"], len(parte), "filas")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("start")
+    parser.add_argument("end", help="excluido")
+    parser.add_argument("--reconstruido", action="store_true")
+    args = parser.parse_args()
+
+    load_dotenv()
+    ruta = "historico/reconstruido" if args.reconstruido else "historico"
+    url = f"{os.environ['RENTOID_API_URL'].rstrip('/')}/api/{ruta}"
+    sesion = requests.Session()
+    sesion.headers["X-API-Key"] = os.environ["RENTOID_API_KEY"]
+
+    filas, dias = extraer(sesion, url, args.start, args.end)
+    carpeta = "data/reconstruido" if args.reconstruido else "data/historico"
+    guardar(transformar(filas, dias, args.reconstruido), dias, carpeta)
+
+
+if __name__ == "__main__":
+    main()
