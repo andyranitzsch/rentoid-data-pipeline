@@ -46,11 +46,12 @@ def extraer(sesion, url, start, end):
             break
         params["cursor"] = pagina["next_cursor"]
     if len(filas) != pagina["total"]:
-        raise RuntimeError(f"Llegaron {len(filas)} filas de {pagina['total']}")
+        raise RuntimeError(f"Llegaron {len(filas)} filas de {pagina['total']}")  # frena si el total de todas las páginas no coincide
     return filas, pagina["days"]
 
 
 def transformar(filas, dias, reconstruido):
+    """Se fijan los types de las columnas para evitar que se rompa la carga a Redshift si algun día toda una columna viniera vacía (NULL)"""
     df = pd.DataFrame(filas, columns=list(TIPOS)).astype(TIPOS)
     df["status"] = df["run_day"].map({d["run_day"]: d["status"] for d in dias}).astype("string")
     df["is_reconstructed"] = reconstruido
@@ -58,7 +59,7 @@ def transformar(filas, dias, reconstruido):
 
 
 def guardar(df, dias, carpeta):
-    """Un archivo por día; volver a correr lo sobrescribe."""
+    """Un archivo por día; volver a correr lo sobrescribe (IDEMPOTENCIA)."""
     carpeta = Path(carpeta)
     carpeta.mkdir(parents=True, exist_ok=True)
     for dia in dias:
