@@ -13,7 +13,8 @@ from carga import conectar
 con = conectar()
 with con.cursor() as cur:
     # Permite escribir el nombre de la tabla sin el schema adelante
-    cur.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(os.environ["REDSHIFT_SCHEMA"])))
+    esquema = sql.Identifier(os.environ["REDSHIFT_SCHEMA"])
+    cur.execute(sql.SQL("SET search_path TO {}").format(esquema))
     cur.execute(sys.argv[1])
     columnas = [c[0] for c in cur.description]
     print(pd.DataFrame(cur.fetchall(), columns=columnas).to_string(index=False))

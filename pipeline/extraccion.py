@@ -57,13 +57,18 @@ def extraer(sesion, url, start, end, limite=LIMITE):
         if not pagina["next_cursor"]:
             break
         params["cursor"] = pagina["next_cursor"]
+    # Frena si las filas de todas las páginas no suman el total que informa la API.
     if len(filas) != pagina["total"]:
-        raise RuntimeError(f"Llegaron {len(filas)} filas de {pagina['total']}")  # frena si el total de todas las páginas no coincide
+        raise RuntimeError(f"Llegaron {len(filas)} filas de {pagina['total']}")
     return filas, pagina.get("days", [])
 
 
 def transformar(filas, dias, reconstruido):
-    """Se fijan los types de las columnas para evitar que se rompa la carga a Redshift si algun día toda una columna viniera vacía (NULL)"""
+    """Arma la tabla con un tipo fijo para cada columna.
+
+    Si algún día una columna viniera toda vacía (NULL), pandas no sabría su tipo y la
+    carga a Redshift podría fallar.
+    """
     df = pd.DataFrame(filas, columns=list(TIPOS)).astype(TIPOS)
     df["status"] = df["run_day"].map({d["run_day"]: d["status"] for d in dias}).astype("string")
     df["is_reconstructed"] = reconstruido

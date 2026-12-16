@@ -20,5 +20,8 @@ def test_alquiler_vacio_no_es_cero():
 
 def test_fecha_foto_es_el_ultimo_dia_visto():
     """La foto vale desde el último día que procesó Rentoid, no desde la fecha del run."""
-    filas = [{"listing_id": "a", "last_seen": "2026-12-14"}, {"listing_id": "b", "last_seen": "2026-12-15"}]
+    filas = [
+        {"listing_id": "a", "last_seen": "2026-12-14"},
+        {"listing_id": "b", "last_seen": "2026-12-15"},
+    ]
     assert transformar_avisos(filas)["fecha_foto"].tolist() == ["2026-12-15", "2026-12-15"]
