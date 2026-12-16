@@ -12,24 +12,36 @@ import extraccion
 
 TZ = "America/Argentina/Buenos_Aires"
 INICIO_HISTORICO = "2026-12-12"  # antes de esta fecha solo existe el reconstruido
+# Cada corrida vuelve a bajar los últimos 3 días: un día que llegó "partial"
+# se reemplaza cuando Rentoid lo completa (la carga borra y reinserta).
+# A futuro: bajar solo los días que en Redshift siguen "partial". Hoy no hace
+# falta por el volumen (~83.000 filas por noche).
+VENTANA = timedelta(days=3)
 
 
 def fecha(momento):
+    """Pasa un momento de Airflow a fecha de Buenos Aires (AAAA-MM-DD)."""
     return momento.in_timezone(TZ).date().isoformat()
 
 
 def carpeta(dia):
+    """Carpeta de los Parquet del día: reconstruido o historico."""
     return "/opt/airflow/data/" + ("reconstruido" if dia < INICIO_HISTORICO else "historico")
 
+def ventana(data_interval_start, data_interval_end):
+    """Días a procesar [start, end): 3 para historico, 1 para el reconstruido."""
+    start, end = fecha(data_interval_start), fecha(data_interval_end)
+    if start < INICIO_HISTORICO:
+        return start, end  # el reconstruido ya no cambia
+    return max(fecha(data_interval_end - VENTANA), INICIO_HISTORICO), end
 
 def bajar(ruta, start, end):
+    """Baja los días [start, end) del endpoint y guarda un Parquet por día."""
     sesion = requests.Session()
     sesion.headers["X-API-Key"] = os.environ["RENTOID_API_KEY"]
     url = f"{os.environ['RENTOID_API_URL'].rstrip('/')}/api/{ruta}"
     filas, dias = extraccion.extraer(sesion, url, start, end)
     reconstruido = ruta != "historico"
-    if not reconstruido and any(d["status"] != "complete" for d in dias):
-        raise RuntimeError(f"Rentoid todavía no terminó el día: {dias}")
     extraccion.guardar(extraccion.transformar(filas, dias, reconstruido), dias, carpeta(start))
 
 
@@ -38,30 +50,36 @@ def bajar(ruta, start, end):
     start_date=pendulum.datetime(2026, 11, 25, tz=TZ),
     catchup=False,
     max_active_runs=1,
-    default_args={"retries": 3, "retry_delay": timedelta(hours=1)},
+    # 10 min: si la caída dura más, la ventana de 3 días recupera el día
+    default_args={"retries": 3, "retry_delay": timedelta(minutes=10)},
 )
 def avisos_diario():
+    """Avisos de Rentoid: de la API a Parquet y de ahí a Redshift, todos los días."""
     @task.branch
     def elegir_endpoint(data_interval_start=None):
+        """Antes del 12/12 solo existe el reconstruido; desde ese día es historico."""
         if fecha(data_interval_start) < INICIO_HISTORICO:
             return "extraer_reconstruido"
         return "extraer_historico"
 
     @task
     def extraer_historico(data_interval_start=None, data_interval_end=None):
-        bajar("historico", fecha(data_interval_start), fecha(data_interval_end))
+        """Baja los últimos 3 días de historico, para reemplazar los que llegaron partial."""
+        bajar("historico", *ventana(data_interval_start, data_interval_end))
 
     @task
     def extraer_reconstruido(data_interval_start=None, data_interval_end=None):
-        bajar("historico/reconstruido", fecha(data_interval_start), fecha(data_interval_end))
+        """Baja el día del run desde el reconstruido."""
+        bajar("historico/reconstruido", *ventana(data_interval_start, data_interval_end))
 
     @task(trigger_rule="none_failed_min_one_success")
     def cargar_redshift(data_interval_start=None, data_interval_end=None):
-        start, end = fecha(data_interval_start), fecha(data_interval_end)
+        """Carga en bronze_historico los días de la ventana que tienen filas."""
+        start, end = ventana(data_interval_start, data_interval_end)
         df = carga.leer(carpeta(start), start, end)
         con = carga.conectar()
         try:
-            print(carga.cargar(con, os.environ["REDSHIFT_SCHEMA"], df, start, end))
+            print(carga.cargar(con, os.environ["REDSHIFT_SCHEMA"], df))
         finally:
             con.close()
 

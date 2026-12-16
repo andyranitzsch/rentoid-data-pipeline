@@ -74,6 +74,7 @@ def guardar(df, dias, carpeta):
 
 
 def main():
+    """Corre la extracción a mano: python pipeline/extraccion.py INICIO FIN [--reconstruido]."""
     parser = argparse.ArgumentParser()
     parser.add_argument("start")
     parser.add_argument("end", help="excluido")

@@ -1,3 +1,4 @@
+name: rentoid-data-pipeline
 x-airflow: &airflow
   image: rentoid-airflow
   build: .

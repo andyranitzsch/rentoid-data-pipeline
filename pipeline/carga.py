@@ -25,17 +25,16 @@ CREATE TABLE IF NOT EXISTS {tabla} (
 
 
 def leer(carpeta, start, end):
-    """Une en una tabla los Parquet de cada día, desde start hasta el día anterior a end.
-
-    Si el archivo de un día está vacío, se frena con error: así no se borra de la
-    base un día ya cargado para reemplazarlo por nada.
-    """
+    """Une los Parquet de [start, end). Los días sin filas, donde rentoid no corrió, se saltean."""
     partes = []
     for dia in pd.date_range(start, end, inclusive="left"):
         parte = pd.read_parquet(Path(carpeta) / f"{dia:%Y-%m-%d}.parquet")
         if parte.empty:
-            raise RuntimeError(f"{dia:%Y-%m-%d} no tiene filas")
-        partes.append(parte)
+            print(f"{dia:%Y-%m-%d} sin filas: se saltea")
+        else:
+            partes.append(parte)
+    if not partes:
+        raise RuntimeError(f"Ningún día entre {start} y {end} tiene filas")
     return pd.concat(partes, ignore_index=True)
 
 
@@ -44,29 +43,28 @@ def a_filas(df):
     return df.astype(object).where(df.notna(), None).values.tolist()
 
 
-def cargar(con, esquema, df, start, end):
-    """Todo en una transacción: si algo falla, la tabla queda como estaba."""
+def cargar(con, esquema, df):
+    """Reemplaza en una transacción solo los días que trae df. Los demás no se tocan."""
     tabla = sql.Identifier(esquema, "bronze_historico")
     columnas = sql.SQL(", ").join(map(sql.Identifier, df.columns))
+    dias = tuple(sorted(df["run_day"].unique()))
     with con, con.cursor() as cur:
         cur.execute(sql.SQL(TABLA).format(tabla=tabla))
-        cur.execute(
-            sql.SQL("DELETE FROM {} WHERE run_day >= %s AND run_day < %s").format(tabla),
-            (start, end),
-        )
+        cur.execute(sql.SQL("DELETE FROM {} WHERE run_day IN %s").format(tabla), (dias,))
         insert = sql.SQL("INSERT INTO {} ({}) VALUES %s").format(tabla, columnas)
         execute_values(cur, insert.as_string(cur), a_filas(df), page_size=1000)
         cur.execute(
             sql.SQL(
-                "SELECT run_day, COUNT(*) FROM {} WHERE run_day >= %s AND run_day < %s "
+                "SELECT run_day, COUNT(*) FROM {} WHERE run_day IN %s "
                 "GROUP BY run_day ORDER BY run_day"
             ).format(tabla),
-            (start, end),
+            (dias,),
         )
         return cur.fetchall()
 
 
 def conectar():
+    """Abre la conexión a Redshift con los datos del .env."""
     load_dotenv()
     return psycopg2.connect(
         host=os.environ["REDSHIFT_HOST"],
@@ -79,6 +77,7 @@ def conectar():
 
 
 def main():
+    """Corre la carga a mano: python pipeline/carga.py INICIO FIN [--reconstruido]."""
     parser = argparse.ArgumentParser()
     parser.add_argument("start")
     parser.add_argument("end", help="excluido")
@@ -89,7 +88,7 @@ def main():
     df = leer(carpeta, args.start, args.end)
     print("Leídas:", len(df), "filas. Conectando...")
     con = conectar()
-    for dia, filas in cargar(con, os.environ["REDSHIFT_SCHEMA"], df, args.start, args.end):
+    for dia, filas in cargar(con, os.environ["REDSHIFT_SCHEMA"], df):
         print(dia, filas, "filas en la tabla")
     con.close()
 
