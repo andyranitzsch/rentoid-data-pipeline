@@ -8,5 +8,5 @@ snapshots:
       unique_key: listing_id
       strategy: check
       check_cols: [type, barrio, rooms, dorms, area_total, area_covered, lat, lon]
-      updated_at: fecha_foto
-      dbt_valid_to_current: "'9999-12-31'::date"
+      updated_at: foto_at
+      dbt_valid_to_current: "'9999-12-31'::timestamp"

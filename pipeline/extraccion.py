@@ -87,10 +87,14 @@ def guardar(df, dias, carpeta):
 def transformar_avisos(filas):
     """Foto de todos los avisos con sus datos actuales, incluidos los dados de baja.
 
-    fecha_foto es el último día que procesó Rentoid, el día al que corresponden esos datos.
+    fecha_foto es el último día que procesó Rentoid.
+    foto_at es el momento en que se bajó la foto, para distinguir dos fotos del mismo día.
     """
     df = pd.DataFrame(filas, columns=list(TIPOS_AVISOS)).astype(TIPOS_AVISOS)
     df["fecha_foto"] = df["last_seen"].max()
+    # now() para registrar cuándo se cargó el dato.
+    ahora = pd.Timestamp.now(tz="America/Argentina/Buenos_Aires")
+    df["foto_at"] = ahora.tz_localize(None).floor("s")
     return df
 
 
