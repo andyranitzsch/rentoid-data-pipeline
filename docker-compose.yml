@@ -15,6 +15,7 @@ x-airflow: &airflow
     - ./pipeline:/opt/airflow/pipeline
     - ./data:/opt/airflow/data
     - ./logs:/opt/airflow/logs
+    - ./dbt:/opt/airflow/dbt    
 
 services:
   postgres:
