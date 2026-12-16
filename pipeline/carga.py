@@ -23,6 +23,16 @@ CREATE TABLE IF NOT EXISTS {tabla} (
 ) SORTKEY (run_day)
 """
 
+TABLA_AVISOS = """
+CREATE TABLE IF NOT EXISTS {tabla} (
+    listing_id VARCHAR(64), source VARCHAR(32), type VARCHAR(16), barrio VARCHAR(64),
+    rooms INT, dorms INT, area_total DOUBLE PRECISION, area_covered DOUBLE PRECISION,
+    lat DOUBLE PRECISION, lon DOUBLE PRECISION, location_doubtful BOOLEAN,
+    placeholder_price BOOLEAN, expenses_source VARCHAR(16), first_seen DATE,
+    active BOOLEAN, last_seen DATE, fecha_foto DATE
+)
+"""
+
 
 def leer(carpeta, start, end):
     """Une los Parquet de [start, end). Los días sin filas, donde rentoid no corrió, se saltean."""
@@ -61,6 +71,20 @@ def cargar(con, esquema, df):
             (dias,),
         )
         return cur.fetchall()
+
+def cargar_avisos(con, esquema, df):
+    """Reemplaza en una transacción la foto completa de avisos."""
+    if df.empty:
+        raise RuntimeError("La foto de avisos llegó vacía: no se borra la anterior")
+    tabla = sql.Identifier(esquema, "bronze_avisos")
+    columnas = sql.SQL(", ").join(map(sql.Identifier, df.columns))
+    with con, con.cursor() as cur:
+        cur.execute(sql.SQL(TABLA_AVISOS).format(tabla=tabla))
+        cur.execute(sql.SQL("DELETE FROM {}").format(tabla))
+        insert = sql.SQL("INSERT INTO {} ({}) VALUES %s").format(tabla, columnas)
+        execute_values(cur, insert.as_string(cur), a_filas(df), page_size=1000)
+        cur.execute(sql.SQL("SELECT COUNT(*) FROM {}").format(tabla))
+        return cur.fetchone()[0]
 
 
 def conectar():

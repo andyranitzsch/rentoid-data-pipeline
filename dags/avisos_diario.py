@@ -1,5 +1,6 @@
 """Avisos de Rentoid: baja info de un día de la API y lo carga en Redshift."""
 import os
+import pandas as pd
 from datetime import timedelta
 
 import pendulum
@@ -12,6 +13,8 @@ import extraccion
 
 TZ = "America/Argentina/Buenos_Aires"
 INICIO_HISTORICO = "2026-12-12"  # antes de esta fecha solo existe el reconstruido
+PRIMER_DIA_RENTOID = "2026-11-18"  # primer día con avisos en Rentoid
+
 # Cada corrida vuelve a bajar los últimos 3 días: un día que llegó "partial"
 # se reemplaza cuando Rentoid lo completa (la carga borra y reinserta).
 # A futuro: bajar solo los días que en Redshift siguen "partial". Hoy no hace
@@ -74,6 +77,25 @@ def avisos_diario():
         """Baja el día del run desde el reconstruido."""
         bajar("historico/reconstruido", *ventana(data_interval_start, data_interval_end))
 
+    @task
+    def extraer_avisos(data_interval_end=None):
+        """Baja la foto de todos los avisos con sus valores de hoy, incluidos los dados de baja."""
+        sesion = requests.Session()
+        sesion.headers["X-API-Key"] = os.environ["RENTOID_API_KEY"]
+        url = f"{os.environ['RENTOID_API_URL'].rstrip('/')}/api/avisos"
+        filas, _ = extraccion.extraer(sesion, url, PRIMER_DIA_RENTOID, fecha(data_interval_end), limite=2000)
+        return extraccion.guardar_avisos(extraccion.transformar_avisos(filas), "/opt/airflow/data/avisos")
+
+    @task
+    def cargar_avisos(ruta):
+        """Reemplaza bronze_avisos con la foto del día."""
+        df = pd.read_parquet(ruta)
+        con = carga.conectar()
+        try:
+            print(carga.cargar_avisos(con, os.environ["REDSHIFT_SCHEMA"], df), "avisos en la tabla")
+        finally:
+            con.close()
+
     @task(trigger_rule="none_failed_min_one_success")
     def cargar_redshift(data_interval_start=None, data_interval_end=None):
         """Carga en bronze_historico los días de la ventana que tienen filas."""
@@ -90,6 +112,8 @@ def avisos_diario():
         """Construye silver y gold con dbt: seeds, modelos y tests."""
         return f"{DBT} build {DBT_DIR}"
 
-    elegir_endpoint() >> [extraer_historico(), extraer_reconstruido()] >> cargar_redshift() >> transformar_dbt()
+    historico = elegir_endpoint() >> [extraer_historico(), extraer_reconstruido()] >> cargar_redshift()
+    avisos = cargar_avisos(extraer_avisos())
+    [historico, avisos] >> transformar_dbt()
 
 avisos_diario()
