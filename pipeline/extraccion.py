@@ -23,6 +23,11 @@ TIPOS = {
 
 
 def pedir(sesion, url, params, intentos=5):
+    """Pide una página. Si la API falla, vuelve a pedir esa misma página (hasta 5 veces).
+
+    Se hace acá y no en Airflow porque Airflow volvería a bajar todas las páginas ante un error.
+    Si los 5 intentos fallan, la tarea da error y Airflow la corre de nuevo.
+    """
     for intento in range(intentos):
         r = sesion.get(url, params=params, timeout=60)
         if r.status_code == 429:
@@ -69,6 +74,7 @@ def guardar(df, dias, carpeta):
 
 
 def main():
+    """Corre la extracción a mano: python pipeline/extraccion.py INICIO FIN [--reconstruido]."""
     parser = argparse.ArgumentParser()
     parser.add_argument("start")
     parser.add_argument("end", help="excluido")
