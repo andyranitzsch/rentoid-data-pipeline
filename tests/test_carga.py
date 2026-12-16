@@ -2,6 +2,7 @@ import pandas as pd
 
 from pipeline.carga import a_filas, leer
 
+
 def test_dia_vacio_se_saltea(tmp_path):
     """Un día sin filas no frena la carga ni aparece en lo que se va a cargar."""
     df = pd.DataFrame({"run_day": ["2026-12-13"], "listing_id": ["a1"]})

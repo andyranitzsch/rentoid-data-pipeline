@@ -1,0 +1,11 @@
+line-length = 100
+src = [".", "pipeline"]  # carga y extraccion son módulos propios
+
+[lint]
+select = ["E", "F", "W", "I", "D"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+"tests/*" = ["D100"]

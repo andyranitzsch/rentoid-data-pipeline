@@ -1,8 +1,8 @@
 """Avisos de Rentoid: baja info de un día de la API y lo carga en Redshift."""
 import os
-import pandas as pd
 from datetime import timedelta
 
+import pandas as pd
 import pendulum
 import requests
 from airflow.sdk import dag, task
@@ -83,8 +83,12 @@ def avisos_diario():
         sesion = requests.Session()
         sesion.headers["X-API-Key"] = os.environ["RENTOID_API_KEY"]
         url = f"{os.environ['RENTOID_API_URL'].rstrip('/')}/api/avisos"
-        filas, _ = extraccion.extraer(sesion, url, PRIMER_DIA_RENTOID, fecha(data_interval_end), limite=2000)
-        return extraccion.guardar_avisos(extraccion.transformar_avisos(filas), "/opt/airflow/data/avisos")
+        filas, _ = extraccion.extraer(
+            sesion, url, PRIMER_DIA_RENTOID, fecha(data_interval_end), limite=2000
+        )
+        df = extraccion.transformar_avisos(filas)
+        return extraccion.guardar_avisos(df, "/opt/airflow/data/avisos")
+
 
     @task
     def cargar_avisos(ruta):
@@ -106,13 +110,17 @@ def avisos_diario():
             print(carga.cargar(con, os.environ["REDSHIFT_SCHEMA"], df))
         finally:
             con.close()
-            
+
     @task.bash
     def transformar_dbt():
         """Construye silver y gold con dbt: seeds, modelos y tests."""
         return f"{DBT} build {DBT_DIR}"
 
-    historico = elegir_endpoint() >> [extraer_historico(), extraer_reconstruido()] >> cargar_redshift()
+    historico = (
+        elegir_endpoint()
+        >> [extraer_historico(), extraer_reconstruido()]
+        >> cargar_redshift()
+    )
     avisos = cargar_avisos(extraer_avisos())
     [historico, avisos] >> transformar_dbt()
 
