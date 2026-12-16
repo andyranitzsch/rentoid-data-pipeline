@@ -17,6 +17,8 @@ INICIO_HISTORICO = "2026-12-12"  # antes de esta fecha solo existe el reconstrui
 # A futuro: bajar solo los días que en Redshift siguen "partial". Hoy no hace
 # falta por el volumen (~83.000 filas por noche).
 VENTANA = timedelta(days=3)
+DBT = "/home/airflow/dbt_venv/bin/dbt"
+DBT_DIR = "--project-dir /opt/airflow/dbt --profiles-dir /opt/airflow/dbt"
 
 
 def fecha(momento):
@@ -82,8 +84,12 @@ def avisos_diario():
             print(carga.cargar(con, os.environ["REDSHIFT_SCHEMA"], df))
         finally:
             con.close()
+            
+    @task.bash
+    def transformar_dbt():
+        """Construye silver y gold con dbt: seeds, modelos y tests."""
+        return f"{DBT} build {DBT_DIR}"
 
-    elegir_endpoint() >> [extraer_historico(), extraer_reconstruido()] >> cargar_redshift()
-
+    elegir_endpoint() >> [extraer_historico(), extraer_reconstruido()] >> cargar_redshift() >> transformar_dbt()
 
 avisos_diario()

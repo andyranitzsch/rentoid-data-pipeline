@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: dim_barrio
+    columns:
+      - name: barrio_key
+        # Cada barrio aparece una sola vez y siempre tiene clave.
+        data_tests: [unique, not_null]
+
+  - name: dim_fecha
+    columns:
+      - name: fecha_key
+        # Cada día aparece una sola vez y siempre tiene clave.
+        data_tests: [unique, not_null]
+
+  - name: fct_aviso_diario
+    columns:
+      - name: fecha_key
+        data_tests:
+          - not_null
+          # Cada fecha del hecho existe en dim_fecha.
+          - relationships:
+              arguments:
+                to: ref('dim_fecha')
+                field: fecha_key
+      - name: barrio_key
+        data_tests:
+          # Si falla, Rentoid trajo un barrio que no está en el seed de barrios.
+          - not_null
+          # Cada barrio del hecho existe en dim_barrio.
+          - relationships:
+              arguments:
+                to: ref('dim_barrio')
+                field: barrio_key

@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: "{{ env_var('REDSHIFT_SCHEMA') }}"
+    tables:
+      - name: bronze_historico
+        description: Un aviso por día visto, tal como lo devuelve la API de Rentoid. Lo carga Python.

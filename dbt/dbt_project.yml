@@ -1,0 +1,10 @@
+name: rentoid
+version: "1.0.0"
+profile: rentoid
+
+models:
+  rentoid:
+    silver:
+      +materialized: view
+    gold:
+      +materialized: table
