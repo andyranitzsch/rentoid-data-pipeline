@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS {tabla} (
     rooms INT, dorms INT, area_total DOUBLE PRECISION, area_covered DOUBLE PRECISION,
     lat DOUBLE PRECISION, lon DOUBLE PRECISION, location_doubtful BOOLEAN,
     placeholder_price BOOLEAN, expenses_source VARCHAR(16), first_seen DATE,
-    active BOOLEAN, last_seen DATE, fecha_foto DATE
+    active BOOLEAN, last_seen DATE, fecha_foto DATE, foto_at TIMESTAMP
 )
 """
 
