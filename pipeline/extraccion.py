@@ -20,6 +20,13 @@ TIPOS = {
     "expenses_currency": "string", "total_usd": "float64", "lat": "float64", "lon": "float64",
     "first_seen": "string",
 }
+TIPOS_AVISOS = {
+    "listing_id": "string", "source": "string", "type": "string", "barrio": "string",
+    "rooms": "Int64", "dorms": "Int64", "area_total": "float64", "area_covered": "float64",
+    "lat": "float64", "lon": "float64", "location_doubtful": "boolean",
+    "placeholder_price": "boolean", "expenses_source": "string",
+    "first_seen": "string", "active": "boolean", "last_seen": "string",
+}
 
 
 def pedir(sesion, url, params, intentos=5):
@@ -40,9 +47,9 @@ def pedir(sesion, url, params, intentos=5):
     raise RuntimeError(f"La API no respondió: HTTP {r.status_code}")
 
 
-def extraer(sesion, url, start, end):
+def extraer(sesion, url, start, end, limite=LIMITE):
     """Recorre todas las páginas. Devuelve (filas, días)."""
-    params = {"start": start, "end": end, "limit": LIMITE}
+    params = {"start": start, "end": end, "limit": limite}
     filas = []
     while True:
         pagina = pedir(sesion, url, params)
@@ -52,7 +59,7 @@ def extraer(sesion, url, start, end):
         params["cursor"] = pagina["next_cursor"]
     if len(filas) != pagina["total"]:
         raise RuntimeError(f"Llegaron {len(filas)} filas de {pagina['total']}")  # frena si el total de todas las páginas no coincide
-    return filas, pagina["days"]
+    return filas, pagina.get("days", [])
 
 
 def transformar(filas, dias, reconstruido):
@@ -71,6 +78,25 @@ def guardar(df, dias, carpeta):
         parte = df[df["run_day"] == dia["run_day"]]
         parte.to_parquet(carpeta / f"{dia['run_day']}.parquet", index=False)
         print(dia["run_day"], dia["status"], len(parte), "filas")
+
+def transformar_avisos(filas):
+    """Foto de todos los avisos con sus datos actuales, incluidos los dados de baja.
+
+    fecha_foto es el último día que procesó Rentoid, el día al que corresponden esos datos.
+    """
+    df = pd.DataFrame(filas, columns=list(TIPOS_AVISOS)).astype(TIPOS_AVISOS)
+    df["fecha_foto"] = df["last_seen"].max()
+    return df
+
+
+def guardar_avisos(df, carpeta):
+    """Un Parquet por foto; volver a correr el mismo día lo sobrescribe."""
+    carpeta = Path(carpeta)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = carpeta / f"{df['fecha_foto'].iloc[0]}.parquet"
+    df.to_parquet(ruta, index=False)
+    print(ruta.name, len(df), "avisos")
+    return str(ruta)
 
 
 def main():

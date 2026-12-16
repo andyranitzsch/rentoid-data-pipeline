@@ -1,0 +1,12 @@
+snapshots:
+  - name: snap_avisos
+    relation: source('bronze', 'bronze_avisos')
+    description: >
+      Historia de los datos de cada aviso: una fila por versión. Cuando cambia alguno
+      de los datos comparados, se cierra la fila anterior y se abre una nueva.
+    config:
+      unique_key: listing_id
+      strategy: check
+      check_cols: [type, barrio, rooms, dorms, area_total, area_covered, lat, lon]
+      updated_at: fecha_foto
+      dbt_valid_to_current: "'9999-12-31'::date"

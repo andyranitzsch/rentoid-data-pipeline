@@ -32,3 +32,17 @@ models:
               arguments:
                 to: ref('dim_barrio')
                 field: barrio_key
+      - name: aviso_key
+        data_tests:
+          # Si falla, hay un día que no cae en ninguna versión del aviso.
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_aviso')
+                field: aviso_key
+        
+  - name: dim_aviso
+    columns:
+      - name: aviso_key
+        # Cada versión de un aviso tiene una clave propia.
+        data_tests: [unique, not_null]

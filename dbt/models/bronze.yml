@@ -6,3 +6,7 @@ sources:
     tables:
       - name: bronze_historico
         description: Un aviso por día visto, tal como lo devuelve la API de Rentoid. Lo carga Python.
+      - name: bronze_avisos
+        description: >
+          Foto de todos los avisos con sus datos actuales (tipo, ambientes, m², barrio,
+          ubicación), incluidos los que ya no están publicados. Se reemplaza entera cada día.

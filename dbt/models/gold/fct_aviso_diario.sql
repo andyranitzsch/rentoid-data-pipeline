@@ -4,7 +4,7 @@
 
 select
     to_char(h.fecha, 'YYYYMMDD')::int as fecha_key,
-    h.aviso_id,
+    a.aviso_key,
     b.barrio_key,
     h.alquiler,
     h.moneda,
@@ -14,6 +14,10 @@ select
     h.es_reconstruido
 from {{ ref('stg_historico') }} h
 left join {{ ref('dim_barrio') }} b on b.barrio = h.barrio
+left join {{ ref('dim_aviso') }} a
+    on a.aviso_id = h.aviso_id
+   and h.fecha >= a.vigente_desde
+   and h.fecha < a.vigente_hasta
 {% if is_incremental() %}
 -- Solo cuando la tabla ya existe: toma el último día cargado, retrocede 2 y procesa
 -- desde ahí (esos 3 días más los nuevos). La primera vez no hay filtro y se carga
