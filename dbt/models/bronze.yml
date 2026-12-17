@@ -10,3 +10,5 @@ sources:
         description: >
           Foto de todos los avisos con sus datos actuales (tipo, ambientes, m², barrio,
           ubicación), incluidos los que ya no están publicados. Se reemplaza entera cada día.
+      - name: bronze_dolar_blue
+        description: Cotización del dólar blue (compra y venta) de cada día, según ArgentinaDatos.

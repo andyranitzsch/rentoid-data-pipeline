@@ -33,6 +33,25 @@ CREATE TABLE IF NOT EXISTS {tabla} (
 )
 """
 
+TABLA_BLUE = """
+CREATE TABLE IF NOT EXISTS {tabla} (fecha DATE, compra DECIMAL(12,2), venta DECIMAL(12,2))
+"""
+
+
+def cargar_blue(con, esquema, df):
+    """Reemplaza en una transacción las cotizaciones de los días que trae df."""
+    if df.empty:
+        print("Ningún día con cotización publicada: no se carga nada")
+        return []
+    tabla = sql.Identifier(esquema, "bronze_dolar_blue")
+    dias = tuple(sorted(df["fecha"].unique()))
+    with con, con.cursor() as cur:
+        cur.execute(sql.SQL(TABLA_BLUE).format(tabla=tabla))
+        cur.execute(sql.SQL("DELETE FROM {} WHERE fecha IN %s").format(tabla), (dias,))
+        insert = sql.SQL("INSERT INTO {} (fecha, compra, venta) VALUES %s").format(tabla)
+        execute_values(cur, insert.as_string(cur), a_filas(df))
+    return dias
+
 
 def leer(carpeta, start, end):
     """Une los Parquet de [start, end). Los días sin filas, donde rentoid no corrió, se saltean."""

@@ -116,12 +116,32 @@ def avisos_diario():
         """Construye silver y gold con dbt: seeds, modelos y tests."""
         return f"{DBT} build {DBT_DIR}"
 
+    @task
+    def extraer_blue(data_interval_start=None, data_interval_end=None):
+        """Baja el dólar blue de los días de la ventana y guarda un Parquet."""
+        start, end = ventana(data_interval_start, data_interval_end)
+        sesion = requests.Session()
+        sesion.headers["User-Agent"] = "rentoid-data-pipeline"
+        df = extraccion.extraer_blue(sesion, start, end)
+        return extraccion.guardar_blue(df, "/opt/airflow/data/dolar_blue", start, end)
+
+    @task
+    def cargar_blue(ruta):
+        """Reemplaza en bronze_dolar_blue los días de la ventana."""
+        df = pd.read_parquet(ruta)
+        con = carga.conectar()
+        try:
+            print(carga.cargar_blue(con, os.environ["REDSHIFT_SCHEMA"], df))
+        finally:
+            con.close()
+
     historico = (
         elegir_endpoint()
         >> [extraer_historico(), extraer_reconstruido()]
         >> cargar_redshift()
     )
     avisos = cargar_avisos(extraer_avisos())
-    [historico, avisos] >> transformar_dbt()
+    blue = cargar_blue(extraer_blue())
+    [historico, avisos, blue] >> transformar_dbt()
 
 avisos_diario()
