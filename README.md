@@ -2,7 +2,7 @@
 
 Pipeline diario de avisos de alquiler de Buenos Aires. Toma los datos de la API histórica de [Rentoid](https://rentoid.vercel.app/), los guarda en Redshift y arma un modelo estrella para analizar precios por barrio, ambientes y su evolución.
 
-[Video de defensa](https://youtu.be/JwEa6-8XryQ)
+[Video de defensa](https://youtu.be/rYjiVpVFGT0)
 
 ## Qué datos usa
 
