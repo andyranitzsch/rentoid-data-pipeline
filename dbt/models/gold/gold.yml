@@ -46,3 +46,19 @@ models:
       - name: aviso_key
         # Cada versión de un aviso tiene una clave propia.
         data_tests: [unique, not_null]
+
+  - name: fct_cotizacion
+    columns:
+      - name: fecha_key
+        # Un día por fila, y cada día existe en dim_fecha.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fecha')
+                field: fecha_key
+      - name: blue_venta
+        # Todos los días tienen cotización: la del día o la última conocida.
+        data_tests: [not_null]
+

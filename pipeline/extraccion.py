@@ -107,6 +107,34 @@ def guardar_avisos(df, carpeta):
     print(ruta.name, len(df), "avisos")
     return str(ruta)
 
+BLUE_URL = "https://api.argentinadatos.com/v1/cotizaciones/dolares/blue/{:%Y/%m/%d}"
+
+def extraer_blue(sesion, start, end):
+    """Cotización del dólar blue de cada día de [start, end).
+
+    Un día todavía sin publicar (404) se saltea: lo levanta la corrida siguiente.
+    """
+    filas = []
+    for dia in pd.date_range(start, end, inclusive="left"):
+        try:
+            filas.append(pedir(sesion, BLUE_URL.format(dia), {}))
+        except requests.HTTPError as error:
+            if error.response.status_code != 404:
+                raise
+            print(f"{dia:%Y-%m-%d} sin cotización publicada: se saltea")
+    df = pd.DataFrame(filas, columns=["fecha", "compra", "venta"])
+    return df.astype({"fecha": "string", "compra": "float64", "venta": "float64"})
+
+
+def guardar_blue(df, carpeta, start, end):
+    """Un Parquet por ventana; volver a correrla lo sobrescribe."""
+    carpeta = Path(carpeta)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = carpeta / f"{start}_{end}.parquet"
+    df.to_parquet(ruta, index=False)
+    print(ruta.name, len(df), "días")
+    return str(ruta)
+
 
 def main():
     """Corre la extracción a mano: python pipeline/extraccion.py INICIO FIN [--reconstruido]."""
