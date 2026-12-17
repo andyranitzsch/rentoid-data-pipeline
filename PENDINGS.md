@@ -8,7 +8,10 @@ Mejoras pensadas que no entran en esta entrega por tiempo. La idea es hacerlas i
 ## Dashboard en Rentoid
 
 - **Diseñar un dashboard dentro de Rentoid** que lea las tablas gold y los agregados ya armados (`agg_precio_barrio_dia`, `fct_cotizacion`, `dim_aviso`, `dim_barrio`, `dim_fecha`), así aprovecha el modelado en vez de repetir los cálculos.
-- **Elegir dónde viven los datos analíticos.** Hoy están en Redshift; para algo público y permanente puede convenir otra base analítica. La decisión depende de costo, acceso y cuánto tarda cada consulta.
+- **Elegir dónde viven los datos analíticos.** Hoy están en Redshift, que cobra por cada hora con consultas: un dashboard público dispararía una consulta por visita. Opción a evaluar:
+  - modelar donde corre el pipeline (Redshift, DuckDB o un NAS propio);
+  - copiar cada noche solo las tablas resumidas (`agg_precio_barrio_dia` y similares) al Postgres que ya usa Rentoid, y que el dashboard lea de ahí.
+  - Antes de decidir: medir cuánto ocupan las tablas y revisar los límites del plan gratis de esa base. Alternativas analíticas con plan gratis: MotherDuck y BigQuery.
 - **Definir qué se muestra en público y qué queda para informes privados.**
 
 ## Modelo
