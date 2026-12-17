@@ -61,4 +61,16 @@ models:
       - name: blue_venta
         # Todos los días tienen cotización: la del día o la última conocida.
         data_tests: [not_null]
+  - name: agg_precio_barrio_dia
+    columns:
+      - name: fecha_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fecha')
+                field: fecha_key
+      - name: mediana_ars
+        # Todos los avisos tienen cotización para pasar a pesos.
+        data_tests: [not_null]
 
